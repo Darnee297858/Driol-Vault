@@ -1,0 +1,149 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
+}
+
+enum ProjectStatus {
+  DRAFT
+  AWAITING_CLIENT
+  ACTIVE
+  SCOPE_ALERT
+  COMPLETED
+}
+
+enum MilestoneStatus {
+  LOCKED
+  IN_PROGRESS
+  IN_REVIEW
+  PAID
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  fullName   String
+  roleTitle  String      @default("400L Computer Engineering Student & Full-Stack Systems Engineer")
+  handle     String      @default("DRIOL")
+  portfolio  String      @default("https://driol.vercel.app")
+  githubUrl  String      @default("https://github.com/Darnee297858")
+  createdAt  DateTime    @default(now())
+  workspaces Workspace[]
+}
+
+model Workspace {
+  id            String        @id @default(cuid())
+  name          String
+  slug          String        @unique
+  currency      String        @default("USD")
+  ownerId       String
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projects      Project[]
+  scopeMemories ScopeMemory[]
+  emailLogs     EmailLog[]
+  systemEvents  SystemEvent[]
+  createdAt     DateTime      @default(now())
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  clientName     String
+  clientEmail    String
+  summary        String
+  rawBrief       String        @db.Text
+  techStack      String[]
+  totalBudget    Float
+  currency       String        @default("USD")
+  status         ProjectStatus @default(AWAITING_CLIENT)
+  riskScore      Int           @default(18)
+  workspaceId    String
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  milestones     Milestone[]
+  changeRequests ChangeOrder[]
+  invoices       Invoice[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Milestone {
+  id          String          @id @default(cuid())
+  title       String
+  deliverable String
+  amount      Float
+  dueDays     Int
+  status      MilestoneStatus @default(LOCKED)
+  orderIndex  Int
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now())
+}
+
+model ChangeOrder {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  extraAmount Float
+  extraDays   Int
+  approved    Boolean  @default(false)
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model ScopeMemory {
+  id           String                      @id @default(cuid())
+  category     String
+  referenceApp String
+  complexity   String
+  quotedAmount Float
+  actualHours  Int
+  notes        String
+  embedding    Unsupported("vector(1536)")?
+  workspaceId  String
+  workspace    Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt    DateTime                    @default(now())
+}
+
+model Invoice {
+  id          String    @id @default(cuid())
+  invoiceCode String    @unique
+  provider    String    @default("STRIPE")
+  amount      Float
+  currency    String    @default("USD")
+  status      String    @default("PENDING")
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model EmailLog {
+  id          String    @id @default(cuid())
+  recipient   String
+  subject     String
+  template    String
+  provider    String    @default("RESEND")
+  status      String    @default("DELIVERED")
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
+
+model SystemEvent {
+  id          String    @id @default(cuid())
+  source      String
+  level       String
+  message     String
+  latencyMs   Int       @default(14)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
